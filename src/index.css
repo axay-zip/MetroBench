@@ -1,0 +1,86 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #ffffff;
+  --bg-surface: #f3f3f3;
+  --bg-subtle: #fafafa;
+  --bg-elevated: #ffffff;
+  --border-subtle: #d9d9d9;
+  --border-strong: #b8b8b8;
+  --text-primary: #111111;
+  --text-secondary: #3b3b3b;
+  --text-muted: #595959;
+  --accent-primary: #0078d7;
+  --accent-primary-soft: rgba(0, 120, 215, 0.1);
+  --accent-emerald: #107c10;
+  --accent-emerald-soft: rgba(16, 124, 16, 0.1);
+}
+
+.dark {
+  --bg-canvas: #111111;
+  --bg-surface: #1b1b1b;
+  --bg-subtle: #161616;
+  --bg-elevated: #222222;
+  --border-subtle: #333333;
+  --border-strong: #4d4d4d;
+  --text-primary: #f2f2f2;
+  --text-secondary: #d0d0d0;
+  --text-muted: #a6a6a6;
+  --accent-primary: #0078d7;
+  --accent-primary-soft: rgba(0, 120, 215, 0.22);
+  --accent-emerald: #6ccb5f;
+  --accent-emerald-soft: rgba(108, 203, 95, 0.14);
+}
+
+/* Windows Metro flat geometry: 0px corners, no shadows, no gradients */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.font-mono-code {
+  font-family: 'Cascadia Code', 'Consolas', ui-monospace, monospace;
+}
+
+/* Flat thin scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
