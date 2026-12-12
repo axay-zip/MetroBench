@@ -1,28 +1,25 @@
 # MetroBench
 
-**MetroBench** is a local-first, zero-upload browser utility suite with built-in **Post-Quantum Cryptography (PQC)** support, hardened archive handling, and a flat Windows Metro interface. Every tool runs entirely inside your browser memory—no files are uploaded, and an active runtime network guard blocks external requests.
+MetroBench is a local-first browser toolkit. File, photo, PDF, and cryptography tools run in the page. Nothing is uploaded, and the page blocks network calls to other sites.
 
 ## Features
 
-- **100% Local Processing**: Strict Content Security Policy (`connect-src 'self' data: blob:`, `form-action 'none'`), a runtime `fetch` / `sendBeacon` network guard, and an offline Service Worker (`public/sw.js`).
-- **Post-Quantum Cryptography (NIST FIPS 203 / 204 / 205)**:
-  - **Encrypt files**: `ML-KEM-768`, `ML-KEM-1024` (CNSA 2.0), and `ML-KEM-768 + X25519` hybrid key encapsulation paired with `HKDF-SHA384` and `AES-256-GCM`.
-  - **Sign and verify**: `ML-DSA-65`, `ML-DSA-87`, and `SLH-DSA-SHA2-128f` detached signatures.
-  - **Check key safety**: Inspect JWTs, PEM headers, SSH keys, and TLS configs for quantum-vulnerable primitives (`RSA`, `ECDSA`, `Ed25519`, `SHA-1`, `AES-128`).
-  - **Create file hash**: `SHA-384`, `SHA-512`, `SHA3-256`, `SHA3-512`, `SHAKE256`, and `BLAKE3`.
-  - **Make passwords** & **Hide private text**: CSPRNG generators and local log/PII redaction.
-- **Hardened Archive Handling (`Zip and verify`)**:
-  - Streaming ZIP inspection (`8 KB` slices) with pre-decompression and mid-stream aborts against zip bombs (`100 MB` max archive input, `500` max entries, `50 MB` max single file, `150 MB` max extracted RAM, `100:1` max expansion ratio).
-  - Zip Slip path traversal sanitization and non-recursive nested-archive warnings.
-- **30 Everyday Utilities Across 8 Groups**:
-  - **Lock and sign**, **Edit photos** (compress, resize/rotate, EXIF strip, SVG rasterize), **Work with PDFs** (merge, split, rotate, images to PDF), **Code helpers** (JSON/YAML/CSV formatter with draggable split panes, JWT decoder, regex tester, diff checker, Base64/Hex/URL codec), **Tables and dates**, **Clean and write**, **Color and QR**, and **Zip and inspect**.
-- **Responsive Windows Metro UI**: Light theme by default with Dark mode toggle, `48px` app bar, collapsible `240px`/`48px` sidebar (`< 768px` overlay drawer), `Ctrl+K` quick jump, and `>= 44px` touch targets.
+- **Local by default.** A Content Security Policy limits scripts, connections, and forms. A runtime guard blocks `fetch`, `sendBeacon`, `XMLHttpRequest`, `WebSocket`, and `EventSource` when the target is another origin. A production build can register an offline service worker (`public/sw.js`).
+- **Post-quantum cryptography (NIST FIPS 203, 204, and 205):**
+  - **Encrypt files** with ML-KEM-768, ML-KEM-1024, or ML-KEM-768 + X25519, then AES-256-GCM. Sealed files use the `.mbpqc.json` extension.
+  - **Sign and verify** with ML-DSA-65, ML-DSA-87, and SLH-DSA-SHA2-128f.
+  - **Check key safety** by scanning names, JWT headers, and PEM labels. It does not parse key bytes.
+  - **Create file hashes** with SHA-384, SHA-512, SHA3-256, SHA3-512, SHAKE256, and BLAKE3.
+  - **Make passwords** and **hide private text** in the browser.
+- **Zip checks.** Zip and verify reads archives in small slices and stops on oversized expansion, too many entries, or paths that leave the output folder.
+- **Thirty tools** for photos, PDFs, JSON, YAML, CSV, JWT, regular expressions, text, color, QR codes, and archives.
+- **The open tool stays in the URL hash** (`#/tool/<id>`, `#/security`, and the other views), so a reload returns to the same place.
+- **A flat Metro-style layout** with a light or dark theme, a collapsible sidebar, Ctrl+K search, and 44px command buttons.
 
 ## Requirements
 
-- **Node.js** `20.x` or newer (tested with `v24.14.0`)
-- **npm** `10.x` or newer (tested with `11.9.0`)
-- A modern Chromium, Firefox, or Safari browser with Web Crypto (`crypto.getRandomValues`) and Canvas support.
+- Node.js `^20.19.0` or `>=22.12.0` (the range required by Vite 8 and Oxlint). This copy was checked with Node.js v26.15.0 and npm 11.21.3.
+- A current Chromium, Firefox, or Safari with Web Crypto and Canvas.
 
 ## Installation
 
@@ -32,88 +29,94 @@ cd metrobench
 npm ci
 ```
 
-## Running the App
+`npm ci` installs the exact versions in `package-lock.json`.
 
-Start the local development server:
+## How to run it
+
+Development server:
 
 ```bash
 npm run dev
 ```
 
-Build the production bundle and preview it locally:
+Production build, then a local preview:
 
 ```bash
 npm run build
 npm run preview
 ```
 
-Run the linter:
+Checks:
 
 ```bash
+npm test
 npm run lint
 ```
 
 ## Configuration
 
-MetroBench requires **no API keys or backend credentials**. Optional build/display defaults can be copied from `.env.example`:
+No API keys are required. Optional settings live in a `.env` file next to `package.json`. Start from the sample:
 
 ```bash
 cp .env.example .env
 ```
 
-| Variable | Default | Description |
+On Windows PowerShell: `Copy-Item .env.example .env`
+
+| Variable | Example | What it does |
 |---|---|---|
-| `VITE_APP_TITLE` | `MetroBench` | Display name used in optional environment overrides. |
-| `VITE_DEFAULT_THEME` | `light` | Default UI theme (`light` or `dark`) when no user preference is saved. |
-| `VITE_OFFLINE_SW_ENABLED` | `true` | Controls whether the offline Service Worker (`public/sw.js`) is registered. |
+| `VITE_APP_TITLE` | `MetroBench` | If set, the tab title is `<value> — Local Browser Toolkit`. |
+| `VITE_DEFAULT_THEME` | `light` | Used when this browser has no saved theme. Dark mode is used only when the value is exactly `dark`. |
+| `VITE_OFFLINE_SW_ENABLED` | `true` | Production builds register the offline worker unless this is `false` or `0`. The dev server does not register it. |
 
-> **Security Note:** Never store secrets in `VITE_*` variables, as Vite embeds them into client-side static assets.
+Vite inlines `VITE_*` values into the JavaScript sent to the browser. Do not put secrets in them.
 
-## Usage Example
+## Usage example
 
-### Encrypting and Verifying Files Locally
-1. Open **MetroBench** and drag any file onto the **Drop any file to detect its format** strip (or open **Lock and sign -> Encrypt files**).
-2. Choose **ML-KEM-1024 (NIST FIPS 203 · CNSA 2.0)** and click **Seal with ML-KEM-1024** to generate a self-contained `.mbpqc.json` envelope encrypted with `AES-256-GCM`.
-3. Switch to **Decrypt** and paste or load the `.mbpqc.json` file with your local secret key to recover the original file completely offline.
+1. Open the app and choose **Encrypt files** (or go to `#/tool/pqc-encryptor`).
+2. Leave the algorithm on **ML-KEM-1024**, enter some text, and choose **Seal with ML-KEM-1024**.
+3. Download the `.mbpqc.json` file. The secret key stays masked until you choose **Show secret**.
+4. Switch to **Decrypt**, load that file, and decrypt it with the secret key on this device.
 
-### Checking Zip Bomb Protection
-1. Open **Zip and inspect -> Zip and verify**.
-2. Review the enforced limits (`100 MB` input, `500` files, `50 MB` single file, `150 MB` total extracted, `100:1` ratio) and click **Test Zip Bomb Guard** to simulate a `1018:1` expansion archive and observe the immediate stream abort.
+A weekday cron example: open **Convert timestamps** (`#/tool/time-cron`) and choose `0 9 * * 1-5`. The explainer reads “Runs at 09:00 on Monday–Friday.”
 
-## Project Structure
+## Project structure
 
 ```text
-├── public/                 # Static assets, SVG icon, PWA manifest, offline Service Worker
+├── public/                  Static files, icon, manifest, offline worker
 ├── src/
-│   ├── components/         # App bar, collapsible sidebar, split pane, toast, command palette
-│   ├── context/            # Theme, navigation, favorites, and toast state
-│   ├── data/               # Tool and category registry
+│   ├── components/          App bar, sidebar, command palette, toasts
+│   ├── context/             Theme, navigation, pinned tools
+│   ├── data/                Tool and category list
 │   ├── lib/
-│   │   ├── pqc/            # FIPS 203/204/205 wrapper & quantum-readiness auditor
-│   │   ├── security/       # Runtime fetch/sendBeacon air-gap monitor
-│   │   └── utils/          # Magic-byte detector & streaming zip bomb guard
-│   ├── pages/              # Home dashboard, category grid, and security check page
-│   └── tools/              # 30 self-contained local tool modules
-├── licenses/               # Full license texts and notices for third-party dependencies
-├── THIRD-PARTY-NOTICES.md  # Complete inventory of third-party software and licenses
-└── package.json            # Pinned dependencies and scripts
+│   │   ├── pqc/             Post-quantum wrappers and the key-name scan
+│   │   ├── security/        Runtime network guard
+│   │   └── utils/           YAML, JPEG metadata, cron text, zip checks
+│   ├── pages/               Home, category, and security-check screens
+│   └── tools/               One module per tool, loaded when opened
+├── tests/                   Node checks for the pure helpers
+├── scripts/                 Regenerates THIRD-PARTY-NOTICES.md from the lockfile
+├── licenses/                Third-party license texts
+├── THIRD-PARTY-NOTICES.md
+├── package.json             Pinned dependency versions
+└── package-lock.json
 ```
 
 ## Acknowledgements
 
-MetroBench is built on top of these open source projects:
+MetroBench uses these open source projects. Versions, licenses, and the rest of the tree are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-- [React](https://react.dev/) — UI component library (MIT)
-- [Vite](https://vite.dev) & [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#readme) — Frontend build toolchain (MIT)
-- [TypeScript](https://www.typescriptlang.org/) — Static type system (Apache-2.0)
-- [Tailwind CSS](https://tailwindcss.com) — Utility CSS framework (MIT)
-- [@noble/post-quantum](https://paulmillr.com/noble/), [@noble/hashes](https://paulmillr.com/noble/), and [@noble/ciphers](https://paulmillr.com/noble/) — Audited pure-JS NIST PQC, hash, and AEAD cryptography (MIT)
-- [pdf-lib](https://pdf-lib.js.org) — Client-side PDF manipulation (MIT)
-- [fflate](https://101arrowz.github.io/fflate) — Fast streaming ZIP compression and decompression (MIT)
-- [node-qrcode](http://github.com/soldair/node-qrcode) — Local QR code generation (MIT)
-- [Lucide](https://lucide.dev) — Vector icon set via `lucide-react` (ISC)
-- [Oxlint](https://oxc.rs/docs/guide/usage/linter) — JavaScript/TypeScript linter (MIT)
+- [React](https://react.dev/) — user interface (MIT)
+- [Vite](https://vite.dev) and [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#readme) — dev server and build (MIT)
+- [TypeScript](https://www.typescriptlang.org/) — type checking (Apache-2.0)
+- [Tailwind CSS](https://tailwindcss.com) — styling (MIT)
+- [@noble/post-quantum](https://paulmillr.com/noble/), [@noble/hashes](https://paulmillr.com/noble/), and [@noble/ciphers](https://paulmillr.com/noble/) — post-quantum, hash, and AES code (MIT)
+- [pdf-lib](https://pdf-lib.js.org) — PDF tools (MIT)
+- [fflate](https://101arrowz.github.io/fflate) — ZIP compression (MIT)
+- [node-qrcode](http://github.com/soldair/node-qrcode) — QR codes (MIT)
+- [Lucide](https://lucide.dev) — icons, through `lucide-react` (ISC)
+- [Oxlint](https://oxc.rs/docs/guide/usage/linter) — linter (MIT)
 
 ## License
 
-This project's original source code is licensed under the [MIT License](LICENSE). Third-party libraries retain their respective licenses as documented in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Original MetroBench code is under the [MIT License](LICENSE). Other software keeps its own license. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -50,6 +50,12 @@ export const ImageCompressTool: React.FC = () => {
     };
   }, [files, format, quality, maxWidth]);
 
+  useEffect(() => {
+    return () => {
+      results.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+    };
+  }, [results]);
+
   const processOne = (
     file: File,
     mime: string,

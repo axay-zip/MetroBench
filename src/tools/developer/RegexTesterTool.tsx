@@ -1,5 +1,33 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ToolShell } from '../../components/ToolShell';
+
+type RegexMatch = { index: number; full: string; pos: number; groups: string[] };
+type RegexResult =
+  | { ok: 'pending' }
+  | { ok: true; matches: RegexMatch[] }
+  | { ok: false; error: string };
+
+const WORKER_SRC = `
+self.onmessage = (event) => {
+  const { pattern, flags, text } = event.data;
+  try {
+    const re = new RegExp(pattern, flags);
+    const matches = [];
+    for (const match of text.matchAll(re)) {
+      matches.push({
+        index: matches.length + 1,
+        full: match[0],
+        pos: match.index ?? 0,
+        groups: match.slice(1).map((group) => group ?? ''),
+      });
+      if (matches.length >= 200 || match[0] === '') break;
+    }
+    self.postMessage({ ok: true, matches });
+  } catch (err) {
+    self.postMessage({ ok: false, error: err && err.message ? err.message : 'Invalid regex' });
+  }
+};
+`;
 
 export const RegexTesterTool: React.FC = () => {
   const [pattern, setPattern] = useState('\\b([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b');
@@ -7,21 +35,32 @@ export const RegexTesterTool: React.FC = () => {
   const [text, setText] = useState(
     'Contacts: alice@example.com, security@example.org, invalid@domain'
   );
+  const [result, setResult] = useState<RegexResult>({ ok: 'pending' });
 
-  const result = useMemo(() => {
-    try {
-      const safeFlags = flags.includes('g') ? flags : flags + 'g';
-      const re = new RegExp(pattern, safeFlags);
-      const matches = Array.from(text.matchAll(re)).map((m, idx) => ({
-        index: idx + 1,
-        full: m[0],
-        pos: m.index ?? 0,
-        groups: m.slice(1),
-      }));
-      return { ok: true as const, matches };
-    } catch (e) {
-      return { ok: false as const, error: e instanceof Error ? e.message : 'Invalid regex' };
-    }
+  useEffect(() => {
+    let settled = false;
+    const safeFlags = flags.includes('g') ? flags : `${flags}g`;
+    const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
+    const worker = new Worker(url);
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      worker.terminate();
+      setResult({ ok: false, error: 'Pattern took too long and was stopped.' });
+    }, 250);
+    worker.onmessage = (event: MessageEvent<RegexResult>) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      setResult(event.data);
+    };
+    worker.postMessage({ pattern, flags: safeFlags, text });
+    return () => {
+      settled = true;
+      window.clearTimeout(timer);
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    };
   }, [pattern, flags, text]);
 
   return (
@@ -63,9 +102,15 @@ export const RegexTesterTool: React.FC = () => {
 
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
             <div className="text-xs font-semibold text-[var(--text-secondary)] mb-2">
-              {result.ok ? `Matches (${result.matches.length})` : 'Regex Error'}
+              {result.ok === true
+                ? `Matches (${result.matches.length})`
+                : result.ok === 'pending'
+                  ? 'Checking'
+                  : 'Regex Error'}
             </div>
-            {!result.ok ? (
+            {result.ok === 'pending' ? (
+              <div className="text-xs text-[var(--text-muted)] py-8 text-center">Checking pattern…</div>
+            ) : result.ok === false ? (
               <div className="rounded-xl bg-rose-500/10 p-3 font-mono-code text-xs text-rose-500">
                 {result.error}
               </div>

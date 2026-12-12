@@ -1,4 +1,57 @@
 @import "tailwindcss";
+
+@keyframes calc-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.calc-sheet {
+  animation: calc-sheet-in 180ms ease-out;
+}
+
+.calc-panel {
+  background: var(--bg-elevated);
+  border: 2px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.calc-key {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.calc-readout {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.dark .calc-panel {
+  background: #2c2c2c;
+  border-color: #9a9a9a;
+}
+
+.dark .calc-key {
+  background: #404040;
+  border-color: #737373;
+  color: #f7f7f7;
+}
+
+.dark .calc-key:hover {
+  background: #4d4d4d;
+  border-color: #4da3ff;
+}
+
+.dark .calc-readout {
+  background: #0c0c0c;
+  border-color: #9a9a9a;
+  color: #ffffff;
+}
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -65,6 +118,10 @@ body,
 
 .font-mono-code {
   font-family: 'Cascadia Code', 'Consolas', ui-monospace, monospace;
+}
+
+.secret-mask {
+  -webkit-text-security: disc;
 }
 
 /* Flat thin scrollbars */

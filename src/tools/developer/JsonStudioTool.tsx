@@ -4,6 +4,7 @@ import { ToolShell } from '../../components/ToolShell';
 import { SplitPane } from '../../components/SplitPane';
 import { useApp } from '../../context/AppContext';
 import { triggerDownload } from '../../lib/utils/fileDetect';
+import { toYaml } from '../../lib/utils/yaml';
 
 const SAMPLE_JSON = `{
   "service": "MetroBench",
@@ -30,35 +31,6 @@ function sortKeysDeep(val: unknown): unknown {
     return out;
   }
   return val;
-}
-
-function toYaml(val: unknown, indent = 0): string {
-  const pad = '  '.repeat(indent);
-  if (val === null) return 'null';
-  if (typeof val === 'boolean' || typeof val === 'number') return String(val);
-  if (typeof val === 'string') {
-    return /[:#\n"']/.test(val) || val === '' ? JSON.stringify(val) : val;
-  }
-  if (Array.isArray(val)) {
-    if (val.length === 0) return '[]';
-    return val
-      .map((item) =>
-        item && typeof item === 'object'
-          ? `${pad}- ${toYaml(item, indent + 1).trimStart()}`
-          : `${pad}- ${toYaml(item, indent + 1)}`
-      )
-      .join('\n');
-  }
-  const entries = Object.entries(val as Record<string, unknown>);
-  if (entries.length === 0) return '{}';
-  return entries
-    .map(([k, v]) => {
-      if (v && typeof v === 'object') {
-        return `${pad}${k}:\n${toYaml(v, indent + 1)}`;
-      }
-      return `${pad}${k}: ${toYaml(v, indent + 1)}`;
-    })
-    .join('\n');
 }
 
 function toCsv(val: unknown): string {

@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, Menu, Search, ShieldCheck, Star } from 'lucide-react';
+import { ChevronRight, Menu, Search, ShieldCheck } from 'lucide-react';
+import { PinToolButton } from './PinToolButton';
+import { CalculatorButton } from './CalculatorDock';
 import { getCategoryMeta, getToolMeta } from '../data/tools';
 import { useApp } from '../context/AppContext';
 import { getNetworkGuardStats, subscribeNetworkGuard } from '../lib/security/networkGuard';
+import { formatBytes } from '../lib/utils/fileDetect';
 
 export const TopBar: React.FC = () => {
   const {
@@ -10,8 +13,6 @@ export const TopBar: React.FC = () => {
     toggleTheme,
     view,
     navigate,
-    favorites,
-    toggleFavorite,
     setCommandOpen,
     sidebarCollapsed,
     setSidebarCollapsed,
@@ -116,35 +117,19 @@ export const TopBar: React.FC = () => {
       {/* Right: Windows Metro Controls (min 44px touch targets) */}
       <div className="flex items-center gap-1 shrink-0">
         {currentTool && (
-          <button
-            type="button"
-            onClick={() => toggleFavorite(currentTool.id)}
-            className={`min-h-[44px] px-3 inline-flex items-center gap-2 text-xs font-semibold hover:bg-[var(--accent-primary-soft)] ${
-              favorites.includes(currentTool.id)
-                ? 'text-[#0078d7]'
-                : 'text-[var(--text-secondary)]'
-            }`}
-            title={favorites.includes(currentTool.id) ? 'Unpin tool' : 'Pin tool'}
-            aria-label={favorites.includes(currentTool.id) ? 'Unpin tool' : 'Pin tool'}
-          >
-            <Star
-              className={`h-4 w-4 ${favorites.includes(currentTool.id) ? 'fill-current' : ''}`}
-            />
-            <span className="hidden sm:inline">
-              {favorites.includes(currentTool.id) ? 'Pinned' : 'Pin'}
-            </span>
-          </button>
+          <PinToolButton toolId={currentTool.id} showLabel className="px-2" />
         )}
+        <CalculatorButton />
 
         <button
           type="button"
           onClick={() => setCommandOpen(true)}
-          className="hidden sm:inline-flex min-h-[44px] px-3 items-center gap-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--accent-primary-soft)] hover:text-[var(--text-primary)]"
+          className="inline-flex min-h-[44px] min-w-[44px] px-3 items-center justify-center gap-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--accent-primary-soft)] hover:text-[var(--text-primary)]"
           title="Quick jump (Ctrl+K)"
         >
           <Search className="h-4 w-4" />
-          <span>Find</span>
-          <span className="font-mono-code text-[11px] text-[var(--text-muted)]">Ctrl+K</span>
+          <span className="hidden sm:inline">Find</span>
+          <span className="hidden md:inline font-mono-code text-[11px] text-[var(--text-muted)]">Ctrl+K</span>
         </button>
 
         <button
@@ -155,7 +140,11 @@ export const TopBar: React.FC = () => {
         >
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span className="hidden md:inline">
-            Offline · 0 B sent{guardStats.blockedRequests > 0 ? ` (${guardStats.blockedRequests} blocked)` : ''}
+            Offline
+            {guardStats.blockedRequests > 0 ? ` · ${guardStats.blockedRequests} blocked` : ''}
+            {guardStats.externalBytesAttempted > 0
+              ? ` · ${formatBytes(guardStats.externalBytesAttempted)}`
+              : ''}
           </span>
         </button>
 

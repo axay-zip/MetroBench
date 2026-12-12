@@ -22,7 +22,7 @@ server {
     listen 443 ssl http2;
     ssl_protocols TLSv1.3;
     # Hybrid Post-Quantum Key Exchange (NIST FIPS 203 ML-KEM-768 + X25519)
-    ssl_ecdh_curve X25519MLKEM768:SecP256r1MLKEM768:X25519:prime256v1;
+    ssl_ecdh_curve X25519MLKEM768:SecP256r1MLKEM768:X25519;
     ssl_prefer_server_ciphers off;
 
     # Strict Zero-Exfiltration Headers
@@ -43,7 +43,6 @@ export const PqcCompliancePage: React.FC = () => {
 
   useEffect(() => {
     getBrowserCryptoCapabilities().then(setCaps);
-    setSelfTest(runPqcSelfTest());
     return subscribeNetworkGuard(() => setGuard(getNetworkGuardStats()));
   }, []);
 
@@ -127,6 +126,11 @@ export const PqcCompliancePage: React.FC = () => {
           </div>
 
           <div className="space-y-2">
+            {!selfTest && (
+              <p className="text-xs text-[var(--text-muted)]">
+                The self-test stays off until you run it, so opening this page does not spend time on SLH-DSA.
+              </p>
+            )}
             {selfTest?.checks.map((c) => (
               <div
                 key={c.name}

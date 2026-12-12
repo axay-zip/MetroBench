@@ -25,6 +25,7 @@ export const PqcEncryptorTool: React.FC = () => {
   const [decryptedMeta, setDecryptedMeta] = useState<{ name: string; bytes: Uint8Array; mime: string } | null>(null);
   const [status, setStatus] = useState<string>('');
   const [error, setError] = useState<string>('');
+  const [revealSecret, setRevealSecret] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export const PqcEncryptorTool: React.FC = () => {
 
   useEffect(() => {
     if (pendingFile) {
-      if (pendingFile.name.endsWith('.mbpqc.json') || pendingFile.name.endsWith('.lkpqc.json')) {
+      if (pendingFile.name.endsWith('.mbpqc.json') || pendingFile.name.endsWith('.json')) {
         pendingFile.text().then((txt) => {
           setMode('decrypt');
           setEnvelopeJson(txt);
@@ -116,9 +117,9 @@ export const PqcEncryptorTool: React.FC = () => {
             onChange={(e) => {
               const next = e.target.value as KemAlgorithm;
               setAlg(next);
-              handleGenKeys(next);
+              setStatus(`Selected ${next}. Current keys stay until you generate or paste a pair for this algorithm.`);
             }}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)]"
+            className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)]"
           >
             <option value="ML-KEM-1024">ML-KEM-1024 (NIST FIPS 203 · CNSA 2.0)</option>
             <option value="ML-KEM-768">ML-KEM-768 (NIST FIPS 203 · Level 3)</option>
@@ -126,7 +127,7 @@ export const PqcEncryptorTool: React.FC = () => {
           </select>
           <button
             onClick={() => handleGenKeys(alg)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
           >
             <KeyRound className="h-3.5 w-3.5" />
             New Keypair
@@ -169,28 +170,59 @@ export const PqcEncryptorTool: React.FC = () => {
                 <Copy className="h-3 w-3" /> Copy
               </button>
             </div>
+            <div className="flex items-center justify-end text-xs mb-1">
+              <button
+                type="button"
+                onClick={() => setRevealSecret((v) => !v)}
+                className="min-h-[44px] px-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                {revealSecret ? 'Hide secret' : 'Show secret'}
+              </button>
+            </div>
             <textarea
               value={secretKey}
               onChange={(e) => setSecretKey(e.target.value)}
               rows={4}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 font-mono-code text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
+              spellCheck={false}
+              aria-label="Secret key"
+              className={`w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 font-mono-code text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)] ${
+                revealSecret ? '' : 'secret-mask'
+              }`}
             />
           </div>
 
-          <button
-            onClick={() =>
-              triggerDownload(
-                new Blob([JSON.stringify({ algorithm: alg, publicKey, secretKey }, null, 2)], {
-                  type: 'application/json',
-                }),
-                `${alg.toLowerCase()}-keys.json`
-              )
-            }
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export Keypair JSON
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                triggerDownload(
+                  new Blob([JSON.stringify({ algorithm: alg, publicKey }, null, 2)], {
+                    type: 'application/json',
+                  }),
+                  `${alg.toLowerCase()}-public.json`
+                )
+              }
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export public key
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                triggerDownload(
+                  new Blob([JSON.stringify({ algorithm: alg, secretKey }, null, 2)], {
+                    type: 'application/json',
+                  }),
+                  `${alg.toLowerCase()}-secret.json`
+                )
+              }
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export secret key
+            </button>
+          </div>
         </div>
 
         {/* Encrypt / Decrypt Workspace */}
@@ -329,13 +361,13 @@ export const PqcEncryptorTool: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between text-xs mb-1">
                   <span className="font-medium text-[var(--text-secondary)]">
-                    Paste .lkpqc.json Envelope (or drop file)
+                    Paste .mbpqc.json envelope (or drop file)
                   </span>
                   <label className="cursor-pointer text-[var(--accent-primary)] hover:underline">
-                    Load .lkpqc.json
+                    Load .mbpqc.json
                     <input
                       type="file"
-                      accept=".json,.lkpqc"
+                      accept=".mbpqc.json,.json,application/json"
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0];

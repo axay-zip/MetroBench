@@ -1,3 +1,6 @@
+// Stops page scripts from calling another origin.
+// Covers fetch, sendBeacon, XMLHttpRequest, WebSocket, and EventSource.
+
 export interface NetworkGuardStats {
   installed: boolean;
   blockedRequests: number;
@@ -31,14 +34,41 @@ export function getNetworkGuardStats(): NetworkGuardStats {
   return { ...stats, events: [...stats.events] };
 }
 
-function isSameOriginUrl(input: string): boolean {
+export function isLocalRequest(input: string, pageHref: string): boolean {
   try {
-    const resolved = new URL(input, window.location.href);
+    const resolved = new URL(input, pageHref);
     if (resolved.protocol === 'blob:' || resolved.protocol === 'data:') return true;
-    return resolved.origin === window.location.origin;
+    return resolved.origin === new URL(pageHref).origin;
   } catch {
     return false;
   }
+}
+
+function isSameOriginUrl(input: string): boolean {
+  return isLocalRequest(input, window.location.href);
+}
+
+function bodySize(data: unknown): number {
+  if (data == null) return 0;
+  if (typeof data === 'string') return new TextEncoder().encode(data).length;
+  if (data instanceof Blob) return data.size;
+  if (data instanceof ArrayBuffer) return data.byteLength;
+  if (ArrayBuffer.isView(data)) return data.byteLength;
+  return 0;
+}
+
+function block(method: string, target: string, bytes = 0) {
+  stats.blockedRequests += 1;
+  stats.externalBytesAttempted += bytes;
+  stats.lastBlockedTarget = target;
+  stats.events.unshift({
+    time: new Date().toLocaleTimeString(),
+    method,
+    target,
+    action: 'blocked',
+  });
+  if (stats.events.length > 25) stats.events.pop();
+  notify();
 }
 
 export function installNetworkGuard(): void {
@@ -52,11 +82,7 @@ export function installNetworkGuard(): void {
     const now = new Date().toLocaleTimeString();
 
     if (!isSameOriginUrl(urlStr)) {
-      stats.blockedRequests += 1;
-      stats.lastBlockedTarget = urlStr;
-      stats.events.unshift({ time: now, method, target: urlStr, action: 'blocked' });
-      if (stats.events.length > 25) stats.events.pop();
-      notify();
+      block(method, urlStr, bodySize(init?.body));
       throw new Error(`MetroBench Air-Gap Policy blocked external fetch: ${urlStr}`);
     }
 
@@ -72,19 +98,73 @@ export function installNetworkGuard(): void {
     navigator.sendBeacon = (url: string | URL, data?: BodyInit | null): boolean => {
       const urlStr = typeof url === 'string' ? url : url.href;
       if (!isSameOriginUrl(urlStr)) {
-        stats.blockedRequests += 1;
-        stats.lastBlockedTarget = urlStr;
-        stats.events.unshift({
-          time: new Date().toLocaleTimeString(),
-          method: 'BEACON',
-          target: urlStr,
-          action: 'blocked',
-        });
-        notify();
+        block('BEACON', urlStr, bodySize(data));
         return false;
       }
       return origBeacon(url, data);
     };
+  }
+
+  const origOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (
+    method: string,
+    url: string | URL,
+    async?: boolean,
+    username?: string | null,
+    password?: string | null
+  ) {
+    const urlStr = typeof url === 'string' ? url : url.href;
+    (this as XMLHttpRequest & { __mbUrl?: string; __mbMethod?: string }).__mbUrl = urlStr;
+    (this as XMLHttpRequest & { __mbMethod?: string }).__mbMethod = String(method || 'GET').toUpperCase();
+    return origOpen.call(this, method, url, async ?? true, username, password);
+  };
+
+  const origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function (body?: Document | XMLHttpRequestBodyInit | null) {
+    const xhr = this as XMLHttpRequest & { __mbUrl?: string; __mbMethod?: string };
+    const urlStr = xhr.__mbUrl || '';
+    if (urlStr && !isSameOriginUrl(urlStr)) {
+      block(xhr.__mbMethod || 'GET', urlStr, bodySize(body));
+      throw new Error(`MetroBench Air-Gap Policy blocked external XHR: ${urlStr}`);
+    }
+    return origSend.call(this, body);
+  };
+
+  const OrigWebSocket = window.WebSocket;
+  function GuardedWebSocket(url: string | URL, protocols?: string | string[]) {
+    const urlStr = typeof url === 'string' ? url : url.href;
+    if (!isSameOriginUrl(urlStr)) {
+      block('WS', urlStr);
+      throw new Error(`MetroBench Air-Gap Policy blocked external WebSocket: ${urlStr}`);
+    }
+    return protocols === undefined ? new OrigWebSocket(url) : new OrigWebSocket(url, protocols);
+  }
+  GuardedWebSocket.prototype = OrigWebSocket.prototype;
+  Object.defineProperties(GuardedWebSocket, {
+    CONNECTING: { value: OrigWebSocket.CONNECTING },
+    OPEN: { value: OrigWebSocket.OPEN },
+    CLOSING: { value: OrigWebSocket.CLOSING },
+    CLOSED: { value: OrigWebSocket.CLOSED },
+  });
+  window.WebSocket = GuardedWebSocket as unknown as typeof WebSocket;
+
+  if (typeof window.EventSource === 'function') {
+    const OrigEventSource = window.EventSource;
+    function GuardedEventSource(url: string | URL, init?: EventSourceInit) {
+      const urlStr = typeof url === 'string' ? url : url.href;
+      if (!isSameOriginUrl(urlStr)) {
+        block('SSE', urlStr);
+        throw new Error(`MetroBench Air-Gap Policy blocked external EventSource: ${urlStr}`);
+      }
+      return new OrigEventSource(url, init);
+    }
+    GuardedEventSource.prototype = OrigEventSource.prototype;
+    Object.defineProperties(GuardedEventSource, {
+      CONNECTING: { value: OrigEventSource.CONNECTING },
+      OPEN: { value: OrigEventSource.OPEN },
+      CLOSED: { value: OrigEventSource.CLOSED },
+    });
+    window.EventSource = GuardedEventSource as unknown as typeof EventSource;
   }
 }
 

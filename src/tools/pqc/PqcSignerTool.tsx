@@ -18,6 +18,7 @@ export const PqcSignerTool: React.FC = () => {
   const [signature, setSignature] = useState('');
   const [verifyState, setVerifyState] = useState<'idle' | 'valid' | 'invalid'>('idle');
   const [timing, setTiming] = useState('');
+  const [revealSecret, setRevealSecret] = useState(false);
 
   useEffect(() => {
     handleGen('ML-DSA-87');
@@ -70,9 +71,9 @@ export const PqcSignerTool: React.FC = () => {
             onChange={(e) => {
               const next = e.target.value as SigAlgorithm;
               setAlg(next);
-              handleGen(next);
+              setTiming(`Selected ${next}. Current keys stay until you generate or paste a pair for this algorithm.`);
             }}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)]"
+            className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)]"
           >
             <option value="ML-DSA-87">ML-DSA-87 (NIST FIPS 204 · CNSA 2.0)</option>
             <option value="ML-DSA-65">ML-DSA-65 (NIST FIPS 204 · Level 3)</option>
@@ -80,7 +81,7 @@ export const PqcSignerTool: React.FC = () => {
           </select>
           <button
             onClick={() => handleGen(alg)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white"
           >
             <KeyRound className="h-3.5 w-3.5" />
             New Keys
@@ -117,11 +118,24 @@ export const PqcSignerTool: React.FC = () => {
                 <Copy className="h-3 w-3" /> Copy
               </button>
             </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setRevealSecret((v) => !v)}
+                className="min-h-[44px] px-2 text-xs text-[var(--text-secondary)]"
+              >
+                {revealSecret ? 'Hide secret' : 'Show secret'}
+              </button>
+            </div>
             <textarea
               value={secretKey}
               onChange={(e) => setSecretKey(e.target.value)}
               rows={4}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2 font-mono-code text-[11px]"
+              spellCheck={false}
+              aria-label="Signing secret key"
+              className={`w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2 font-mono-code text-[11px] ${
+                revealSecret ? '' : 'secret-mask'
+              }`}
             />
           </div>
           {timing && <div className="text-xs font-mono-code text-[var(--text-muted)]">{timing}</div>}

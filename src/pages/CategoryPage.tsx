@@ -1,34 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Code2,
-  FileArchive,
-  FileText,
-  Image as ImageIcon,
-  Lock,
-  Palette,
-  Search,
-  Table2,
-  Type,
-} from 'lucide-react';
+import { Search } from 'lucide-react';
 import { TOOLS, getCategoryMeta, type CategoryId } from '../data/tools';
 import { useApp } from '../context/AppContext';
-
-const CAT_ICONS: Record<CategoryId, React.ReactNode> = {
-  pqc: <Lock className="h-4 w-4" />,
-  images: <ImageIcon className="h-4 w-4" />,
-  pdf: <FileText className="h-4 w-4" />,
-  developer: <Code2 className="h-4 w-4" />,
-  data: <Table2 className="h-4 w-4" />,
-  text: <Type className="h-4 w-4" />,
-  design: <Palette className="h-4 w-4" />,
-  files: <FileArchive className="h-4 w-4" />,
-};
+import { ToolCard } from '../components/ToolCard';
 
 export const CategoryPage: React.FC<{
   mode: 'category' | 'favorites' | 'recent';
   categoryId?: CategoryId;
 }> = ({ mode, categoryId }) => {
-  const { openTool, favorites, recentTools } = useApp();
+  const { favorites, recentTools } = useApp();
   const [filter, setFilter] = useState('');
   const [sortBy, setSortBy] = useState<'recommended' | 'az'>('recommended');
 
@@ -71,7 +51,7 @@ export const CategoryPage: React.FC<{
 
   const subtitle =
     mode === 'favorites'
-      ? 'Tools you pinned in this browser.'
+      ? 'Star a tool to pin it. Pinned tools stay in this list and in the sidebar.'
       : mode === 'recent'
         ? 'Tools you opened recently in this browser.'
         : category?.description || '';
@@ -128,34 +108,9 @@ export const CategoryPage: React.FC<{
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-          {filtered.map((tool) => {
-            const cat = getCategoryMeta(tool.category);
-            return (
-              <button
-                type="button"
-                key={tool.id}
-                onClick={() => openTool(tool.id)}
-                className="min-h-[120px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-left hover:border-[#0078d7] hover:bg-[var(--bg-surface)] flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#0078d7]">{CAT_ICONS[tool.category]}</span>
-                  {tool.pqcTag ? (
-                    <span className="border border-[var(--accent-emerald)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-emerald)]">
-                      {tool.pqcTag}
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-[var(--text-muted)]">{cat.name}</span>
-                  )}
-                </div>
-                <div className="mt-2">
-                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">{tool.name}</h2>
-                  <p className="mt-0.5 text-xs text-[var(--text-muted)] truncate">
-                    {tool.shortDesc}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
+          {filtered.map((tool) => (
+            <ToolCard key={tool.id} tool={tool} />
+          ))}
         </div>
       )}
     </div>

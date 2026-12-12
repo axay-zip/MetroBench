@@ -24,26 +24,31 @@ function randInt(max: number): number {
   return val % max;
 }
 
+function charsetFor(useSymbols: boolean): string {
+  return useSymbols
+    ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+[]{}'
+    : 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+}
+
+function buildPassword(length: number, useSymbols: boolean): string {
+  const charset = charsetFor(useSymbols);
+  return Array.from({ length }, () => charset[randInt(charset.length)]).join('');
+}
+
+function buildPassphrase(wordCount: number): string {
+  return Array.from({ length: wordCount }, () => WORDS[randInt(WORDS.length)]).join('-');
+}
+
 export const SecretGenTool: React.FC = () => {
   const [length, setLength] = useState(24);
   const [useSymbols, setUseSymbols] = useState(true);
   const [wordCount, setWordCount] = useState(6);
-  const [seed, setSeed] = useState(0);
+  const [password, setPassword] = useState(() => buildPassword(24, true));
+  const [passphrase, setPassphrase] = useState(() => buildPassphrase(6));
+  const [key256, setKey256] = useState(() => crypto.getRandomValues(new Uint8Array(32)));
 
-  // Recompute on seed change
-  void seed;
-
-  const charset = useSymbols
-    ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+[]{}'
-    : 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-
-  const password = Array.from({ length }, () => charset[randInt(charset.length)]).join('');
-  const passwordEntropy = +(length * Math.log2(charset.length)).toFixed(1);
-
-  const passphrase = Array.from({ length: wordCount }, () => WORDS[randInt(WORDS.length)]).join('-');
+  const passwordEntropy = +(length * Math.log2(charsetFor(useSymbols).length)).toFixed(1);
   const phraseEntropy = +(wordCount * Math.log2(WORDS.length)).toFixed(1);
-
-  const key256 = crypto.getRandomValues(new Uint8Array(32));
   const keyHex = bytesToHex(key256);
   const keyB64 = bytesToBase64(key256);
 
@@ -52,8 +57,12 @@ export const SecretGenTool: React.FC = () => {
       toolId="secret-gen"
       actions={
         <button
-          onClick={() => setSeed((s) => s + 1)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+          onClick={() => {
+            setPassword(buildPassword(length, useSymbols));
+            setPassphrase(buildPassphrase(wordCount));
+            setKey256(crypto.getRandomValues(new Uint8Array(32)));
+          }}
+          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Regenerate All
@@ -80,21 +89,29 @@ export const SecretGenTool: React.FC = () => {
                 min={12}
                 max={64}
                 value={length}
-                onChange={(e) => setLength(Number(e.target.value))}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setLength(next);
+                  setPassword(buildPassword(next, useSymbols));
+                }}
               />
             </label>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={useSymbols}
-                onChange={(e) => setUseSymbols(e.target.checked)}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setUseSymbols(next);
+                  setPassword(buildPassword(length, next));
+                }}
               />
               <span>Include symbols</span>
             </label>
           </div>
           <button
             onClick={() => navigator.clipboard.writeText(password)}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 text-xs font-medium"
+            className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 text-xs font-medium"
           >
             <Copy className="h-3.5 w-3.5" /> Copy Password
           </button>
@@ -118,12 +135,16 @@ export const SecretGenTool: React.FC = () => {
               min={4}
               max={12}
               value={wordCount}
-              onChange={(e) => setWordCount(Number(e.target.value))}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setWordCount(next);
+                setPassphrase(buildPassphrase(next));
+              }}
             />
           </label>
           <button
             onClick={() => navigator.clipboard.writeText(passphrase)}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 text-xs font-medium"
+            className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 text-xs font-medium"
           >
             <Copy className="h-3.5 w-3.5" /> Copy Passphrase
           </button>
@@ -149,7 +170,7 @@ export const SecretGenTool: React.FC = () => {
           </div>
           <button
             onClick={() => navigator.clipboard.writeText(keyHex)}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 text-xs font-medium"
+            className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 text-xs font-medium"
           >
             <Copy className="h-3.5 w-3.5" /> Copy 256-bit Hex Key
           </button>

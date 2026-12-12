@@ -8,6 +8,7 @@ export const CommandPalette: React.FC = () => {
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (commandOpen) {
@@ -57,9 +58,29 @@ export const CommandPalette: React.FC = () => {
       onClick={() => setCommandOpen(false)}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Find a tool"
         className="w-full max-w-2xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={handleKeyDown}
+        onKeyDown={(e) => {
+          if (e.key === 'Tab' && dialogRef.current) {
+            const items = [...dialogRef.current.querySelectorAll<HTMLElement>('button, input')].filter(
+              (el) => !el.hasAttribute('disabled')
+            );
+            const first = items[0];
+            const last = items[items.length - 1];
+            if (first && last && e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (first && last && !e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+          handleKeyDown(e);
+        }}
       >
         <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3">
           <Search className="h-4 w-4 text-[var(--text-muted)] shrink-0" />

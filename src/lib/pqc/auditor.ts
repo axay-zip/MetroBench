@@ -124,8 +124,10 @@ export function auditCryptoInput(raw: string): AuditReport {
   const input = raw.trim();
   const findings: AuditFinding[] = [];
 
-  // Try parsing JWT header automatically if input looks like a JWT
+  // Text scan: JWT header JSON and PEM labels are appended so name rules can see them.
   let augmented = input;
+  const pemLabels = [...input.matchAll(/-----BEGIN ([A-Z0-9 ]+)-----/g)].map((match) => match[1]);
+  if (pemLabels.length > 0) augmented += `\n${pemLabels.join('\n')}`;
   const jwtMatch = input.match(/^([A-Za-z0-9\-_]+)\.([A-Za-z0-9\-_]+)\.([A-Za-z0-9\-_]*)$/);
   if (jwtMatch) {
     try {
@@ -150,12 +152,15 @@ export function auditCryptoInput(raw: string): AuditReport {
     }
   });
 
+  const scanNote =
+    'Text scan of names, JWT headers, and PEM labels. It does not parse key bytes.';
+
   if (findings.length === 0) {
     return {
       overall: 'Partial / Transition Needed',
       score: 50,
       findings: [],
-      summary: 'No known classical or post-quantum cryptographic identifiers detected in input.',
+      summary: `${scanNote} No known classical or post-quantum names were found.`,
     };
   }
 
@@ -176,12 +181,13 @@ export function auditCryptoInput(raw: string): AuditReport {
       ? 'Partial / Transition Needed'
       : 'PQC Ready';
 
-  const summary =
+  const summary = `${scanNote} ${
     overall === 'PQC Ready'
-      ? 'All detected primitives align with NIST PQC or CNSA 2.0 quantum-resistant standards.'
+      ? 'Detected names match NIST PQC or CNSA 2.0 guidance.'
       : overall === 'Partial / Transition Needed'
-        ? 'No Shor-vulnerable asymmetric primitives flagged, though stronger symmetric/hash margins are advised.'
-        : 'Detected classical asymmetric or broken primitives vulnerable to quantum attacks (Shor’s algorithm / HNDL).';
+        ? 'No Shor-vulnerable asymmetric name was found. Stronger symmetric and hash margins are still advised.'
+        : 'Detected classical asymmetric or broken names. Shor’s algorithm and harvest-now-decrypt-later apply to those primitives.'
+  }`;
 
   return { overall, score, findings, summary };
 }

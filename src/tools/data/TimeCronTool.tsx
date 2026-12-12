@@ -1,13 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ToolShell } from '../../components/ToolShell';
-
-function explainCron(expr: string): string {
-  const parts = expr.trim().split(/\s+/);
-  if (parts.length !== 5) return 'Standard cron requires 5 fields: minute hour day-of-month month day-of-week.';
-  const [min, hr, dom, mon, dow] = parts;
-  if (expr.trim() === '* * * * *') return 'Runs every minute.';
-  return `Runs at minute "${min}", hour "${hr}", day-of-month "${dom}", month "${mon}", day-of-week "${dow}".`;
-}
+import { explainCron } from '../../lib/utils/cronExplain';
 
 export const TimeCronTool: React.FC = () => {
   const [epochInput, setEpochInput] = useState(String(Math.floor(Date.now() / 1000)));

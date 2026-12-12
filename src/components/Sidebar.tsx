@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -45,6 +45,10 @@ export const Sidebar: React.FC = () => {
 
   const [expandedCat, setExpandedCat] = useState<CategoryId | null>('pqc');
   const [sidebarQuery, setSidebarQuery] = useState('');
+
+  useEffect(() => {
+    if (view.kind === 'tool') setSidebarQuery('');
+  }, [view]);
 
   const matchedTools = useMemo(() => {
     const q = sidebarQuery.trim().toLowerCase();

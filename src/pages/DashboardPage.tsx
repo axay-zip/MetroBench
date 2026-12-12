@@ -13,8 +13,9 @@ import {
   Table2,
   Type,
 } from 'lucide-react';
-import { CATEGORIES, TOOLS, getCategoryMeta, getToolMeta, type CategoryId } from '../data/tools';
+import { CATEGORIES, TOOLS, getToolMeta, type CategoryId } from '../data/tools';
 import { useApp } from '../context/AppContext';
+import { ToolCard } from '../components/ToolCard';
 import { formatBytes, inspectFileMagic, type DetectedFileInfo } from '../lib/utils/fileDetect';
 
 const CAT_ICONS: Record<CategoryId, React.ReactNode> = {
@@ -184,38 +185,16 @@ export const DashboardPage: React.FC = () => {
       {/* Pinned Tools */}
       {pinnedTools.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-xl font-light text-[var(--text-primary)]">Pinned</h2>
+          <div>
+            <h2 className="text-xl font-light text-[var(--text-primary)]">Pinned</h2>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Use the star on a tool to pin it here and in the sidebar.
+            </p>
+          </div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-            {pinnedTools.map((tool) => {
-              const cat = getCategoryMeta(tool.category);
-              return (
-                <button
-                  type="button"
-                  key={tool.id}
-                  onClick={() => openTool(tool.id)}
-                  className="min-h-[112px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5 text-left hover:border-[#0078d7] hover:bg-[var(--bg-surface)] flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#0078d7]">{CAT_ICONS[tool.category]}</span>
-                    {tool.pqcTag ? (
-                      <span className="border border-[var(--accent-emerald)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-emerald)]">
-                        {tool.pqcTag}
-                      </span>
-                    ) : (
-                      <span className="text-[11px] text-[var(--text-muted)]">{cat.name}</span>
-                    )}
-                  </div>
-                  <div className="mt-2">
-                    <div className="text-sm font-semibold text-[var(--text-primary)]">
-                      {tool.name}
-                    </div>
-                    <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                      {tool.shortDesc}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+            {pinnedTools.map((tool) => (
+              <ToolCard key={tool.id} tool={tool} />
+            ))}
           </div>
         </section>
       )}
@@ -224,38 +203,9 @@ export const DashboardPage: React.FC = () => {
       <section className="space-y-3">
         <h2 className="text-xl font-light text-[var(--text-primary)]">Popular tools</h2>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-          {popularTools.map((tool) => {
-            const cat = getCategoryMeta(tool.category);
-            return (
-              <button
-                type="button"
-                key={tool.id}
-                onClick={() => openTool(tool.id)}
-                className="min-h-[112px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5 text-left hover:border-[#0078d7] hover:bg-[var(--bg-surface)] flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#0078d7]">{CAT_ICONS[tool.category]}</span>
-                  {tool.pqcTag ? (
-                    <span className="border border-[var(--accent-emerald)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-emerald)]">
-                      {tool.pqcTag}
-                    </span>
-                  ) : (
-                    <span className="border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">
-                      {cat.name}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-2">
-                  <div className="text-sm font-semibold text-[var(--text-primary)]">
-                    {tool.name}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                    {tool.shortDesc}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+          {popularTools.map((tool) => (
+            <ToolCard key={tool.id} tool={tool} />
+          ))}
         </div>
       </section>
 

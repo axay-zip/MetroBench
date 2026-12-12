@@ -1,13 +1,17 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import type { CategoryId } from '../data/tools';
+import { hashToView, viewToHash, type AppView } from '../lib/routing';
 
-export type ActiveView =
-  | { kind: 'dashboard' }
-  | { kind: 'category'; categoryId: CategoryId }
-  | { kind: 'tool'; toolId: string }
-  | { kind: 'pqc-compliance' }
-  | { kind: 'favorites' }
-  | { kind: 'recent' };
+export type ActiveView = AppView;
+
+export function readInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = localStorage.getItem('mb_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return import.meta.env.VITE_DEFAULT_THEME === 'dark' ? 'dark' : 'light';
+}
 
 interface AppContextValue {
   theme: 'light' | 'dark';
@@ -46,17 +50,11 @@ function loadJson<T>(key: string, fallback: T): T {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Light theme by default per Windows Metro specification
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    try {
-      const saved = localStorage.getItem('mb_theme');
-      if (saved === 'dark') return 'dark';
-    } catch {
-      // ignore
-    }
-    return 'light';
-  });
+  const [theme, setTheme] = useState<'light' | 'dark'>(readInitialTheme);
 
-  const [view, setView] = useState<ActiveView>({ kind: 'dashboard' });
+  const [view, setView] = useState<ActiveView>(() =>
+    typeof window === 'undefined' ? { kind: 'dashboard' } : hashToView(window.location.hash)
+  );
   const [favorites, setFavorites] = useState<string[]>(() =>
     loadJson('mb_favorites', ['pqc-encryptor', 'json-studio', 'image-compress', 'zip-studio'])
   );
@@ -79,6 +77,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore
     }
   }, [theme]);
+
+  useEffect(() => {
+    const syncFromUrl = () => setView(hashToView(window.location.hash));
+    window.addEventListener('hashchange', syncFromUrl);
+    window.addEventListener('popstate', syncFromUrl);
+    return () => {
+      window.removeEventListener('hashchange', syncFromUrl);
+      window.removeEventListener('popstate', syncFromUrl);
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -119,6 +127,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const navigate = (next: ActiveView) => {
     setView(next);
     setMobileNavOpen(false);
+    const hash = viewToHash(next);
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash);
+    }
     if (next.kind === 'tool') {
       setRecentTools((prev) => {
         const updated = [next.toolId, ...prev.filter((id) => id !== next.toolId)].slice(0, 12);

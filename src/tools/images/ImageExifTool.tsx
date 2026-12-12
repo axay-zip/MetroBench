@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, FileUp, ShieldCheck } from 'lucide-react';
 import { ToolShell } from '../../components/ToolShell';
 import { useApp } from '../../context/AppContext';
 import { formatBytes, triggerDownload } from '../../lib/utils/fileDetect';
+import { stripJpegMetadata } from '../../lib/utils/jpegMeta';
 
 interface SegmentInfo {
   marker: string;
@@ -50,16 +51,39 @@ export const ImageExifTool: React.FC = () => {
   const [segments, setSegments] = useState<SegmentInfo[]>([]);
   const [cleanBlob, setCleanBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>('');
+  const previewRef = useRef('');
+
+  const replacePreview = (url: string) => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = url;
+    setPreviewUrl(url);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    };
+  }, []);
 
   const handleFile = async (f: File) => {
     setFile(f);
     const bytes = new Uint8Array(await f.arrayBuffer());
+    const isJpeg = bytes.length > 2 && bytes[0] === 0xff && bytes[1] === 0xd8;
     setSegments(scanJpegSegments(bytes));
 
+    if (isJpeg) {
+      const clean = stripJpegMetadata(bytes);
+      const copy = clean.slice();
+      const blob = new Blob([copy.buffer as ArrayBuffer], { type: 'image/jpeg' });
+      setCleanBlob(blob);
+      replacePreview(URL.createObjectURL(blob));
+      return;
+    }
+
     const url = URL.createObjectURL(f);
-    setPreviewUrl(url);
     const img = new Image();
     img.onload = () => {
+      URL.revokeObjectURL(url);
       const canvas = document.createElement('canvas');
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
@@ -68,9 +92,12 @@ export const ImageExifTool: React.FC = () => {
       ctx.drawImage(img, 0, 0);
       const outMime = f.type === 'image/png' ? 'image/png' : f.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
       canvas.toBlob((blob) => {
-        if (blob) setCleanBlob(blob);
+        if (!blob) return;
+        setCleanBlob(blob);
+        replacePreview(URL.createObjectURL(blob));
       }, outMime, 0.94);
     };
+    img.onerror = () => URL.revokeObjectURL(url);
     img.src = url;
   };
 
@@ -104,7 +131,7 @@ export const ImageExifTool: React.FC = () => {
             <FileUp className="h-6 w-6 text-[var(--text-muted)] mb-2" />
             <span className="text-xs font-semibold">Drop JPEG, PNG, or WebP</span>
             <span className="text-[11px] text-[var(--text-muted)] mt-1">
-              Scans binary markers & re-encodes pixel buffer cleanly
+              JPEG metadata is removed from the file bytes. PNG and WebP are redrawn.
             </span>
             <input
               type="file"
